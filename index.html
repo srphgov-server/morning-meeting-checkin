@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Morning Meeting Check-In System</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Noto Sans Khmer -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Bootstrap 5.3 CSS & Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+
+  <!-- Leaflet CSS for Interactive Geofence Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar navbar-expand-lg app-navbar sticky-top">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2 text-decoration-none" href="#">
+        <span class="navbar-brand-icon"><i class="bi bi-geo-alt-fill"></i></span>
+        <div>
+          <div class="fw-bold text-dark lh-1" data-i18n="appTitle">Morning Meet Check-In</div>
+          <small class="text-muted" style="font-size: 0.72rem;" data-i18n="appSubtitle">Smart Attendance &amp; Geofence</small>
+        </div>
+      </a>
+
+      <div class="d-flex align-items-center gap-2 order-lg-3">
+        <!-- Connection Status Pill -->
+        <span id="dbStatusBadge" class="badge rounded-pill badge-soft-secondary d-none d-sm-inline-flex align-items-center gap-1 px-2 py-1">
+          <i class="bi bi-hdd-stack"></i>
+          <span id="dbStatusText" data-i18n="dbLocalMode">Local Storage Mode</span>
+        </span>
+
+        <!-- Language Switcher -->
+        <div class="btn-group lang-toggle" role="group" aria-label="Language Switcher">
+          <button type="button" class="btn btn-outline-primary active" id="btnLangEn">EN</button>
+          <button type="button" class="btn btn-outline-primary" id="btnLangKm">ខ្មែរ</button>
+        </div>
+
+        <button class="navbar-toggler ms-1" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavCollapse">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+      </div>
+
+      <div class="collapse navbar-collapse order-lg-2 mt-2 mt-lg-0" id="mainNavCollapse">
+        <ul class="nav nav-pills mx-lg-auto gap-1" id="mainTabs">
+          <li class="nav-item">
+            <button class="nav-link active" data-view="checkin">
+              <i class="bi bi-check2-circle me-1"></i>
+              <span data-i18n="navCheckIn">Check-In</span>
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link" data-view="today">
+              <i class="bi bi-people me-1"></i>
+              <span data-i18n="navToday">Today's Board</span>
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link" data-view="history">
+              <i class="bi bi-clock-history me-1"></i>
+              <span data-i18n="navHistory">History</span>
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link" data-view="admin">
+              <i class="bi bi-sliders me-1"></i>
+              <span data-i18n="navAdmin">Admin &amp; Sheets</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="container py-4 flex-grow-1">
+    <!-- Global Alert Container -->
+    <div id="globalAlertArea"></div>
+
+    <!-- ==================== VIEW 1: CHECK-IN ==================== -->
+    <section id="view-checkin" class="app-view">
+      <!-- Live Meeting Banner -->
+      <div class="meeting-banner mb-4">
+        <div class="row align-items-center g-3">
+          <div class="col-md-7">
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="badge bg-light text-primary fw-semibold" id="bannerMeetingBadge">
+                <i class="bi bi-calendar-event me-1"></i><span data-i18n="meetingScheduleLabel">Morning Meeting</span>
+              </span>
+              <span class="badge bg-white bg-opacity-25 text-white" id="bannerWindowBadge"></span>
+            </div>
+            <h2 class="h4 fw-bold mb-1" id="bannerMeetingTitle">Morning Standup Meeting</h2>
+            <div class="small opacity-90 d-flex flex-wrap gap-3 mt-2">
+              <span>
+                <i class="bi bi-alarm me-1"></i>
+                <span id="bannerMeetingTime">08:00</span>
+                (<span data-i18n="graceLabel">Grace Period</span>: <span id="bannerGraceMin">10</span> <span data-i18n="minutesShort">min</span>)
+              </span>
+              <span>
+                <i class="bi bi-geo-alt me-1"></i>
+                <span id="bannerOfficeName">Head Office</span>
+                (<span id="bannerRadius">150</span><span data-i18n="metersShort">m</span>)
+              </span>
+            </div>
+          </div>
+          <div class="col-md-5 text-md-end">
+            <div class="live-clock" id="liveClock">00:00:00</div>
+            <div class="small opacity-75" id="liveDate">Loading date...</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <!-- Left: Employee Check-In Form -->
+        <div class="col-lg-6">
+          <div class="card card-modern h-100">
+            <div class="card-body p-4">
+              <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
+                <i class="bi bi-person-badge text-primary"></i>
+                <span data-i18n="checkInCardTitle">Employee Check-In</span>
+              </h5>
+
+              <!-- Employee Search -->
+              <div class="mb-3">
+                <label class="form-label fw-semibold small" for="empSearchInput" data-i18n="searchEmployeeLabel">
+                  Find Employee (Name or ID)
+                </label>
+                <div class="input-group">
+                  <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                  <input type="text" class="form-control" id="empSearchInput" data-i18n-placeholder="searchEmployeePlaceholder" placeholder="Type name or ID..." autocomplete="off" />
+                </div>
+                <div class="employee-search-results mt-2" id="empSearchResults"></div>
+              </div>
+
+              <!-- Selected Employee Preview -->
+              <div class="p-3 rounded-3 bg-light border mb-3" id="selectedEmpBox">
+                <div class="small text-muted mb-1" data-i18n="selectedEmployeeLabel">Selected Employee</div>
+                <div id="selectedEmpDisplay" class="fw-semibold text-muted small" data-i18n="noEmployeeSelected">
+                  Please select an employee from the list above.
+                </div>
+              </div>
+
+              <!-- PIN Input (conditional) -->
+              <div class="mb-3" id="pinFieldGroup">
+                <label class="form-label fw-semibold small" for="empPinInput" data-i18n="pinLabel">Employee 4-Digit PIN</label>
+                <input type="password" inputmode="numeric" maxlength="6" class="form-control" id="empPinInput" data-i18n-placeholder="pinPlaceholder" placeholder="Enter 4-digit PIN" />
+              </div>
+
+              <!-- Notes Input -->
+              <div class="mb-4">
+                <label class="form-label fw-semibold small d-flex justify-content-between" for="checkInNotesInput">
+                  <span data-i18n="notesLabel">Notes / Reason (Optional)</span>
+                  <span class="text-danger fw-normal d-none" id="notesRequiredBadge" data-i18n="notesRequiredHint">Required outside zone</span>
+                </label>
+                <textarea class="form-control" id="checkInNotesInput" rows="2" data-i18n-placeholder="notesPlaceholder" placeholder="Optional note..."></textarea>
+              </div>
+
+              <!-- Check-in Error Alert -->
+              <div id="checkInErrorBox" class="alert alert-danger d-none py-2 small"></div>
+
+              <!-- Submit Check-In -->
+              <button type="button" id="btnSubmitCheckIn" class="btn btn-checkin w-100 d-flex align-items-center justify-content-center gap-2">
+                <i class="bi bi-check-circle-fill fs-5"></i>
+                <span id="btnCheckInText" data-i18n="btnCheckIn">Check In to Morning Meeting</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: GPS Location Verification & Map -->
+        <div class="col-lg-6">
+          <div class="card card-modern h-100">
+            <div class="card-body p-4 d-flex flex-column">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                  <i class="bi bi-crosshair text-primary"></i>
+                  <span data-i18n="geoCardTitle">Location Verification (GPS)</span>
+                </h5>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btnRefreshGps">
+                  <i class="bi bi-arrow-clockwise me-1"></i>
+                  <span data-i18n="btnRefreshGps">Refresh GPS</span>
+                </button>
+              </div>
+
+              <!-- Geofence Status Box -->
+              <div class="geo-status-box locating mb-3" id="geoStatusBox">
+                <div class="d-flex align-items-start gap-2">
+                  <i class="bi bi-broadcast fs-4" id="geoStatusIcon"></i>
+                  <div class="flex-grow-1">
+                    <div class="fw-bold" id="geoStatusTitle" data-i18n="geoLocating">Detecting your GPS location...</div>
+                    <div class="small mt-1" id="geoStatusDetails"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Map -->
+              <div id="checkInMap" class="map-container flex-grow-1"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: TODAY'S BOARD ==================== -->
+    <section id="view-today" class="app-view d-none">
+      <!-- KPI Row -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+          <div class="kpi-card d-flex align-items-center gap-3">
+            <div class="kpi-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-people-fill"></i></div>
+            <div>
+              <div class="small text-muted" data-i18n="kpiTotalEmployees">Total Employees</div>
+              <div class="kpi-value" id="kpiTotalEmp">0</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="kpi-card d-flex align-items-center gap-3">
+            <div class="kpi-icon bg-info bg-opacity-10 text-info"><i class="bi bi-person-check-fill"></i></div>
+            <div>
+              <div class="small text-muted" data-i18n="kpiCheckedIn">Checked In Today</div>
+              <div class="kpi-value" id="kpiCheckedIn">0</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="kpi-card d-flex align-items-center gap-3">
+            <div class="kpi-icon bg-success bg-opacity-10 text-success"><i class="bi bi-alarm-fill"></i></div>
+            <div>
+              <div class="small text-muted" data-i18n="kpiOnTime">On Time</div>
+              <div class="kpi-value text-success" id="kpiOnTime">0</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="kpi-card d-flex align-items-center gap-3">
+            <div class="kpi-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-exclamation-triangle-fill"></i></div>
+            <div>
+              <div class="small text-muted" data-i18n="kpiLate">Late Arrivals</div>
+              <div class="kpi-value text-warning" id="kpiLate">0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Today's Attendance Log Card -->
+      <div class="card card-modern mb-4">
+        <div class="card-body p-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-bold mb-0" data-i18n="todayTableTitle">Today's Attendance Log</h5>
+            <div class="d-flex gap-2">
+              <button class="btn btn-sm btn-outline-secondary" id="btnRefreshToday">
+                <i class="bi bi-arrow-clockwise me-1"></i><span data-i18n="btnRefreshData">Refresh</span>
+              </button>
+              <button class="btn btn-sm btn-success" id="btnExportTodayCsv">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i><span data-i18n="btnExportCsv">Export CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-md-4">
+              <input type="text" class="form-control form-control-sm" id="todaySearchInput" data-i18n-placeholder="searchLogPlaceholder" placeholder="Search by name or ID..." />
+            </div>
+            <div class="col-md-4">
+              <select class="form-select form-select-sm" id="todayDeptFilter"></select>
+            </div>
+            <div class="col-md-4">
+              <select class="form-select form-select-sm" id="todayStatusFilter"></select>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th data-i18n="colEmployee">Employee</th>
+                  <th data-i18n="colDepartment">Department</th>
+                  <th data-i18n="colTime">Time</th>
+                  <th data-i18n="colStatus">Status</th>
+                  <th data-i18n="colLocation">Location</th>
+                  <th data-i18n="colDistance">Distance</th>
+                  <th data-i18n="colNotes">Notes</th>
+                </tr>
+              </thead>
+              <tbody id="todayTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Not Yet Checked In -->
+      <div class="card card-modern">
+        <div class="card-body p-4">
+          <h6 class="fw-bold mb-3 d-flex align-items-center gap-2">
+            <i class="bi bi-hourglass-split text-secondary"></i>
+            <span data-i18n="pendingTitle">Not Yet Checked In Today</span>
+          </h6>
+          <div id="pendingEmployeesList" class="d-flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: HISTORY ==================== -->
+    <section id="view-history" class="app-view d-none">
+      <div class="card card-modern mb-4">
+        <div class="card-body p-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-bold mb-0" data-i18n="historyTitle">Attendance History &amp; Reports</h5>
+            <button class="btn btn-sm btn-success" id="btnExportHistoryCsv">
+              <i class="bi bi-file-earmark-spreadsheet me-1"></i><span data-i18n="btnExportCsv">Export CSV</span>
+            </button>
+          </div>
+
+          <div class="row g-2 align-items-end mb-4">
+            <div class="col-6 col-md-3">
+              <label class="form-label small fw-semibold" data-i18n="fromDate">From Date</label>
+              <input type="date" class="form-control form-control-sm" id="histFromDate" />
+            </div>
+            <div class="col-6 col-md-3">
+              <label class="form-label small fw-semibold" data-i18n="toDate">To Date</label>
+              <input type="date" class="form-control form-control-sm" id="histToDate" />
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold" data-i18n="colDepartment">Department</label>
+              <select class="form-select form-select-sm" id="histDeptFilter"></select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+              <button class="btn btn-sm btn-primary flex-grow-1" id="btnApplyHistFilter" data-i18n="btnApplyFilter">Apply Filter</button>
+              <button class="btn btn-sm btn-outline-secondary" id="btnResetHistFilter" data-i18n="btnResetFilter">Reset</button>
+            </div>
+          </div>
+
+          <!-- Summary Pills -->
+          <div class="row g-3 mb-4">
+            <div class="col-md-4">
+              <div class="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center">
+                <span class="small text-muted" data-i18n="summaryTotalRecords">Filtered Records</span>
+                <span class="fw-bold fs-5" id="histTotalCount">0</span>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center">
+                <span class="small text-muted" data-i18n="summaryAttendanceRate">On-Time Rate</span>
+                <span class="fw-bold fs-5 text-success" id="histOnTimeRate">0%</span>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center">
+                <span class="small text-muted" data-i18n="summaryOutsideZone">Outside Zone</span>
+                <span class="fw-bold fs-5 text-danger" id="histOutsideCount">0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th data-i18n="colDate">Date</th>
+                  <th data-i18n="colEmployee">Employee</th>
+                  <th data-i18n="colDepartment">Department</th>
+                  <th data-i18n="colTime">Time</th>
+                  <th data-i18n="colStatus">Status</th>
+                  <th data-i18n="colLocation">Location</th>
+                  <th data-i18n="colDistance">Distance</th>
+                  <th data-i18n="colNotes">Notes</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: ADMIN & GOOGLE SHEETS ==================== -->
+    <section id="view-admin" class="app-view d-none">
+      <!-- Admin PIN Lock Screen -->
+      <div id="adminLockCard" class="card card-modern mx-auto" style="max-width: 460px;">
+        <div class="card-body p-4 text-center">
+          <div class="kpi-icon bg-primary bg-opacity-10 text-primary mx-auto mb-3" style="width:56px;height:56px;font-size:1.5rem;">
+            <i class="bi bi-shield-lock-fill"></i>
+          </div>
+          <h5 class="fw-bold" data-i18n="adminUnlockTitle">Admin Access Required</h5>
+          <p class="small text-muted mb-3" data-i18n="adminUnlockDesc">Enter Admin PIN (Default: 1234)</p>
+          <div class="input-group mb-2">
+            <input type="password" class="form-control" id="adminUnlockPinInput" data-i18n-placeholder="adminPinPlaceholder" placeholder="Enter Admin PIN" />
+            <button class="btn btn-primary" id="btnUnlockAdmin" data-i18n="btnUnlockAdmin">Unlock</button>
+          </div>
+          <div id="adminUnlockError" class="text-danger small d-none" data-i18n="errWrongAdminPin">Incorrect Admin PIN.</div>
+        </div>
+      </div>
+
+      <!-- Admin Unlocked Content -->
+      <div id="adminContent" class="d-none">
+        <div class="d-flex justify-content-end mb-3">
+          <button class="btn btn-sm btn-outline-secondary" id="btnLockAdmin">
+            <i class="bi bi-lock me-1"></i><span data-i18n="btnLockAdmin">Lock Admin</span>
+          </button>
+        </div>
+
+        <div class="row g-4">
+          <!-- Google Sheets Connection Card -->
+          <div class="col-12">
+            <div class="card card-modern">
+              <div class="card-body p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                  <h5 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                    <i class="bi bi-file-earmark-spreadsheet-fill text-success"></i>
+                    <span data-i18n="sheetsCardTitle">Google Sheets Database Connection</span>
+                  </h5>
+                  <button class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#setupGuideModal">
+                    <i class="bi bi-book me-1"></i><span data-i18n="btnSetupGuide">View Google Sheets Setup Guide</span>
+                  </button>
+                </div>
+
+                <label class="form-label small fw-semibold" for="sheetsUrlInput" data-i18n="sheetsUrlLabel">Google Apps Script Web App URL</label>
+                <div class="input-group mb-2">
+                  <input type="url" class="form-control" id="sheetsUrlInput" data-i18n-placeholder="sheetsUrlPlaceholder" placeholder="https://script.google.com/macros/s/.../exec" />
+                  <button class="btn btn-outline-primary" id="btnTestSheets" data-i18n="btnTestConnection">Test Connection</button>
+                </div>
+                <div class="form-text mb-3" data-i18n="sheetsUrlHelp"></div>
+
+                <div class="d-flex flex-wrap gap-2">
+                  <button class="btn btn-sm btn-success" id="btnPullSheets">
+                    <i class="bi bi-cloud-download me-1"></i><span data-i18n="btnPullFromSheet">Pull from Google Sheet</span>
+                  </button>
+                  <button class="btn btn-sm btn-primary" id="btnPushSheets">
+                    <i class="bi bi-cloud-upload me-1"></i><span data-i18n="btnPushToSheet">Push Local Data to Sheet</span>
+                  </button>
+                </div>
+                <div id="sheetsFeedback" class="mt-3 small"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Geofence & Meeting Settings -->
+          <div class="col-lg-6">
+            <div class="card card-modern h-100">
+              <div class="card-body p-4">
+                <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
+                  <i class="bi bi-geo-fill text-primary"></i>
+                  <span data-i18n="geoSettingsTitle">Location Allowance (Geofence) &amp; Meeting Rules</span>
+                </h5>
+
+                <form id="settingsForm" class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold" data-i18n="officeNameEn">Office Name (EN)</label>
+                    <input type="text" class="form-control form-control-sm" id="setOfficeName" required />
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold" data-i18n="officeNameKm">Office Name (KM)</label>
+                    <input type="text" class="form-control form-control-sm" id="setOfficeNameKm" required />
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold" data-i18n="meetingTitleEn">Meeting Title (EN)</label>
+                    <input type="text" class="form-control form-control-sm" id="setMeetingTitle" required />
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold" data-i18n="meetingTitleKm">Meeting Title (KM)</label>
+                    <input type="text" class="form-control form-control-sm" id="setMeetingTitleKm" required />
+                  </div>
+
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold" data-i18n="officeLat">Latitude</label>
+                    <input type="number" step="0.000001" class="form-control form-control-sm" id="setLat" required />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold" data-i18n="officeLng">Longitude</label>
+                    <input type="number" step="0.000001" class="form-control form-control-sm" id="setLng" required />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold" data-i18n="allowedRadius">Allowed Radius (m)</label>
+                    <input type="number" min="20" max="10000" class="form-control form-control-sm" id="setRadius" required />
+                  </div>
+
+                  <div class="col-12">
+                    <button type="button" class="btn btn-sm btn-outline-primary mb-2" id="btnUseMyLocation">
+                      <i class="bi bi-crosshair2 me-1"></i><span data-i18n="btnUseCurrentLocation">Use My Current GPS</span>
+                    </button>
+                    <div id="adminMap" class="admin-map-container"></div>
+                    <div class="form-text" data-i18n="mapPickerHint">Click anywhere on the map to set the allowed office location.</div>
+                  </div>
+
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold" data-i18n="meetingStartTime">Meeting Start Time</label>
+                    <input type="time" class="form-control form-control-sm" id="setStartTime" required />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold" data-i18n="lateGraceMinutes">Grace Period (min)</label>
+                    <input type="number" min="0" max="120" class="form-control form-control-sm" id="setGraceMin" required />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold" data-i18n="adminPinLabel">Admin PIN</label>
+                    <input type="text" maxlength="10" class="form-control form-control-sm" id="setAdminPin" required />
+                  </div>
+
+                  <div class="col-12">
+                    <div class="form-check form-switch mb-2">
+                      <input class="form-check-input" type="checkbox" id="setAllowOutside" />
+                      <label class="form-check-label small" for="setAllowOutside" data-i18n="allowOutsideZoneLabel">Allow check-in outside radius (with required note)</label>
+                    </div>
+                    <div class="form-check form-switch">
+                      <input class="form-check-input" type="checkbox" id="setRequirePin" />
+                      <label class="form-check-label small" for="setRequirePin" data-i18n="requirePinLabel">Require 4-digit employee PIN for check-in</label>
+                    </div>
+                  </div>
+
+                  <div class="col-12">
+                    <button type="submit" class="btn btn-primary w-100" data-i18n="btnSaveSettings">Save Settings</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Employee Management -->
+          <div class="col-lg-6">
+            <div class="card card-modern h-100">
+              <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                  <h5 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                    <i class="bi bi-person-lines-fill text-primary"></i>
+                    <span data-i18n="empMgmtTitle">Employee Directory</span>
+                  </h5>
+                  <button class="btn btn-sm btn-primary" id="btnOpenAddEmp">
+                    <i class="bi bi-plus-lg me-1"></i><span data-i18n="btnAddEmployee">Add Employee</span>
+                  </button>
+                </div>
+
+                <div class="table-responsive">
+                  <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th data-i18n="empId">ID</th>
+                        <th data-i18n="colEmployee">Employee</th>
+                        <th data-i18n="colDepartment">Department</th>
+                        <th data-i18n="empStatus">Status</th>
+                        <th data-i18n="colActions">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="adminEmpTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="app-footer py-3">
+    <div class="container text-center">
+      <span data-i18n="footerText">Morning Meeting Check-In System • Bilingual (EN / ខ្មែរ) • GPS Geofence Enabled</span>
+    </div>
+  </footer>
+
+  <!-- Check-In Receipt Modal -->
+  <div class="modal fade" id="receiptModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <div class="modal-body p-4 text-center">
+          <div class="kpi-icon bg-success bg-opacity-10 text-success mx-auto mb-3" style="width:64px;height:64px;font-size:2rem;">
+            <i class="bi bi-check-circle-fill"></i>
+          </div>
+          <h4 class="fw-bold mb-1" data-i18n="checkInSuccessTitle">Check-In Confirmed!</h4>
+          <p class="text-muted small mb-4" data-i18n="checkInSuccessSub">Your morning meeting attendance has been recorded.</p>
+
+          <div class="bg-light rounded-3 p-3 text-start small mb-4">
+            <div class="d-flex justify-content-between py-1 border-bottom">
+              <span class="text-muted" data-i18n="receiptEmployee">Employee</span>
+              <span class="fw-bold" id="recEmployee"></span>
+            </div>
+            <div class="d-flex justify-content-between py-1 border-bottom">
+              <span class="text-muted" data-i18n="receiptTime">Check-In Time</span>
+              <span class="fw-bold" id="recTime"></span>
+            </div>
+            <div class="d-flex justify-content-between py-1 border-bottom">
+              <span class="text-muted" data-i18n="receiptStatus">Attendance Status</span>
+              <span id="recStatus"></span>
+            </div>
+            <div class="d-flex justify-content-between py-1 border-bottom">
+              <span class="text-muted" data-i18n="receiptLocation">Location Status</span>
+              <span id="recLocation"></span>
+            </div>
+            <div class="d-flex justify-content-between py-1">
+              <span class="text-muted" data-i18n="receiptDistance">Distance</span>
+              <span class="fw-bold" id="recDistance"></span>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary w-100" data-bs-dismiss="modal" data-i18n="btnClose">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add/Edit Employee Modal -->
+  <div class="modal fade" id="employeeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <form id="employeeForm">
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold" id="employeeModalTitle" data-i18n="btnAddEmployee">Add Employee</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold" data-i18n="empId">Employee ID</label>
+              <input type="text" class="form-control form-control-sm" id="modalEmpId" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold" data-i18n="empPin">4-Digit PIN</label>
+              <input type="text" maxlength="6" class="form-control form-control-sm" id="modalEmpPin" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold" data-i18n="empNameEn">Full Name (EN)</label>
+              <input type="text" class="form-control form-control-sm" id="modalEmpName" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold" data-i18n="empNameKm">Full Name (KM)</label>
+              <input type="text" class="form-control form-control-sm" id="modalEmpNameKm" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold" data-i18n="empDept">Department</label>
+              <input type="text" class="form-control form-control-sm" id="modalEmpDept" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold" data-i18n="empPosition">Position</label>
+              <input type="text" class="form-control form-control-sm" id="modalEmpPos" required />
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold" data-i18n="empStatus">Status</label>
+              <select class="form-select form-select-sm" id="modalEmpStatus">
+                <option value="active" data-i18n="statusActive">Active</option>
+                <option value="inactive" data-i18n="statusInactive">Inactive</option>
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal" data-i18n="btnCancel">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary" data-i18n="btnSaveEmployee">Save Employee</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Sheets Setup Guide Modal -->
+  <div class="modal fade" id="setupGuideModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" data-i18n="setupGuideTitle">How to Connect Google Sheets Database</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <ol class="list-group list-group-numbered list-group-flush small">
+            <li class="list-group-item" data-i18n="setupStep1"></li>
+            <li class="list-group-item" data-i18n="setupStep2"></li>
+            <li class="list-group-item" data-i18n="setupStep3"></li>
+            <li class="list-group-item" data-i18n="setupStep4"></li>
+            <li class="list-group-item" data-i18n="setupStep5"></li>
+            <li class="list-group-item" data-i18n="setupStep6"></li>
+            <li class="list-group-item" data-i18n="setupStep7"></li>
+          </ol>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-primary" data-bs-dismiss="modal" data-i18n="btnClose">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap 5.3 JS Bundle & Leaflet JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

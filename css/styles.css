@@ -1,0 +1,295 @@
+:root {
+  --brand-primary: #0f4c81;
+  --brand-primary-dark: #0a365c;
+  --brand-accent: #10b981;
+  --brand-surface: #f4f7fb;
+  --brand-card: #ffffff;
+  --brand-border: #e2e8f0;
+  --brand-text: #1e293b;
+  --brand-muted: #64748b;
+  --font-en: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-km: 'Noto Sans Khmer', 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+body {
+  font-family: var(--font-en);
+  background-color: var(--brand-surface);
+  color: var(--brand-text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+html[lang="km"] body,
+html[lang="km"] .form-control,
+html[lang="km"] .form-select,
+html[lang="km"] .btn,
+html[lang="km"] .nav-link,
+html[lang="km"] .table {
+  font-family: var(--font-km);
+  line-height: 1.65;
+}
+
+/* Navbar */
+.navbar-brand-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0f4c81, #1d6fa5);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  box-shadow: 0 4px 10px rgba(15, 76, 129, 0.25);
+}
+
+.app-navbar {
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--brand-border);
+}
+
+.nav-pills .nav-link {
+  color: var(--brand-muted);
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 0.5rem 0.95rem;
+  transition: all 0.2s ease;
+}
+
+.nav-pills .nav-link:hover {
+  color: var(--brand-primary);
+  background-color: #eef4fa;
+}
+
+.nav-pills .nav-link.active {
+  background-color: var(--brand-primary);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(15, 76, 129, 0.22);
+}
+
+/* Language switcher */
+.lang-toggle .btn {
+  font-weight: 600;
+  font-size: 0.82rem;
+  padding: 0.35rem 0.7rem;
+}
+
+/* Cards */
+.card-modern {
+  background: var(--brand-card);
+  border: 1px solid var(--brand-border);
+  border-radius: 16px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Hero Clock Banner */
+.meeting-banner {
+  background: linear-gradient(135deg, #0f4c81 0%, #1665a8 60%, #1e81b0 100%);
+  color: #ffffff;
+  border-radius: 18px;
+  padding: 1.5rem;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(15, 76, 129, 0.22);
+}
+
+.meeting-banner::after {
+  content: "";
+  position: absolute;
+  right: -40px;
+  top: -40px;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+
+.live-clock {
+  font-size: 2.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Geofence Status Box */
+.geo-status-box {
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--brand-border);
+  background-color: #f8fafc;
+}
+
+.geo-status-box.inside {
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.geo-status-box.outside {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.geo-status-box.locating {
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e40af;
+}
+
+/* Map Containers */
+.map-container {
+  height: 270px;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--brand-border);
+  z-index: 1;
+  background-color: #e9eff5;
+}
+
+.admin-map-container {
+  height: 260px;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--brand-border);
+  z-index: 1;
+  background-color: #e9eff5;
+}
+
+/* KPI Cards */
+.kpi-card {
+  border-radius: 14px;
+  border: 1px solid var(--brand-border);
+  background: #fff;
+  padding: 1rem 1.15rem;
+}
+
+.kpi-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+}
+
+.kpi-value {
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Employee quick-pick list */
+.employee-search-results {
+  max-height: 210px;
+  overflow-y: auto;
+  border: 1px solid var(--brand-border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.employee-option {
+  padding: 0.65rem 0.9rem;
+  cursor: pointer;
+  border-bottom: 1px solid #f1f5f9;
+  transition: background 0.15s ease;
+}
+
+.employee-option:last-child {
+  border-bottom: none;
+}
+
+.employee-option:hover,
+.employee-option.selected {
+  background-color: #eef4fa;
+}
+
+/* Check-in primary button */
+.btn-checkin {
+  background: linear-gradient(135deg, #0f4c81, #196cb3);
+  border: none;
+  color: #fff;
+  font-weight: 700;
+  padding: 0.85rem 1.5rem;
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(15, 76, 129, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-checkin:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(15, 76, 129, 0.32);
+  color: #fff;
+}
+
+.btn-checkin:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Table refinements */
+.table > thead th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--brand-muted);
+  background-color: #f8fafc;
+  border-bottom: 1px solid var(--brand-border);
+  white-space: nowrap;
+}
+
+.table > tbody td {
+  vertical-align: middle;
+  font-size: 0.92rem;
+}
+
+/* Status Badges */
+.badge-soft-success {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.badge-soft-warning {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.badge-soft-danger {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.badge-soft-info {
+  background-color: #dbeafe;
+  color: #1e40af;
+}
+
+.badge-soft-secondary {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+
+/* Footer */
+.app-footer {
+  margin-top: auto;
+  border-top: 1px solid var(--brand-border);
+  background: #fff;
+  font-size: 0.85rem;
+  color: var(--brand-muted);
+}
+
+/* Mobile bottom spacing */
+@media (max-width: 767.98px) {
+  .live-clock {
+    font-size: 1.7rem;
+  }
+  .map-container {
+    height: 220px;
+  }
+}
